@@ -7,13 +7,14 @@ import cookieParser from "cookie-parser";
 import express from "express";
 import helmet from "helmet";
 import { query, transaction } from "./db.js";
+import { getCalendar } from "./dela-calendar.js";
 
 const app = express();
 const root = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === "production";
 const cookieName = "apl_session";
-const delaStatuses = new Set(["new", "in_progress", "control", "done"]);
+const delaStatuses = new Set(["in_progress", "control", "done"]);
 const delaPriorities = new Set(["normal", "high", "critical"]);
 const seasonFunctionCodes = new Set([
   "DRAW_RAGE", "GOAL_STREAK", "CLEAN_SHEET", "GAME_TOTAL",
@@ -81,7 +82,7 @@ async function delaAudit(actor, action, entityType, entityId, details = {}) {
 function cleanTask(body) {
   const title = String(body.title || "").trim();
   const description = String(body.description || "").trim();
-  const status = delaStatuses.has(body.status) ? body.status : "new";
+  const status = delaStatuses.has(body.status) ? body.status : "in_progress";
   const priority = delaPriorities.has(body.priority) ? body.priority : "normal";
   const dueDate = body.dueDate ? new Date(body.dueDate) : null;
   if (!title || title.length > 180) throw Object.assign(new Error("Укажите название задачи"), { status: 400 });
@@ -429,6 +430,11 @@ app.get("/api/dela/state", auth, delaAccess, async (req, res) => {
     query("SELECT * FROM dela_history ORDER BY created_at DESC LIMIT 100"),
   ]);
   res.json({ user: req.user, tasks: tasks.rows, news: news.rows, history: history.rows });
+});
+
+app.get("/api/dela/calendar", auth, delaAccess, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  res.json(await getCalendar(req.query.refresh === "1"));
 });
 
 app.post("/api/dela/tasks", auth, delaAccess, async (req, res) => {

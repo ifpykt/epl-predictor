@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
@@ -15,6 +17,7 @@
     "express": "^5.1.0",
     "helmet": "^8.1.0",
     "jose": "^6.0.12",
+    "node-ical": "0.26.1",
     "pg": "^8.16.3"
   }
 }

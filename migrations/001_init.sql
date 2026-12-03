@@ -106,7 +106,7 @@ CREATE TABLE IF NOT EXISTS dela_tasks (
   id BIGSERIAL PRIMARY KEY,
   title TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
-  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','in_progress','control','done')),
+  status TEXT NOT NULL DEFAULT 'in_progress' CHECK (status IN ('in_progress','control','done')),
   priority TEXT NOT NULL DEFAULT 'normal' CHECK (priority IN ('normal','high','critical')),
   due_date TIMESTAMPTZ,
   created_by TEXT NOT NULL,
@@ -114,6 +114,11 @@ CREATE TABLE IF NOT EXISTS dela_tasks (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+UPDATE dela_tasks SET status='in_progress' WHERE status='new';
+ALTER TABLE dela_tasks ALTER COLUMN status SET DEFAULT 'in_progress';
+ALTER TABLE dela_tasks DROP CONSTRAINT IF EXISTS dela_tasks_status_check;
+ALTER TABLE dela_tasks ADD CONSTRAINT dela_tasks_status_check CHECK (status IN ('in_progress','control','done'));
+
 CREATE INDEX IF NOT EXISTS dela_tasks_status_idx ON dela_tasks(status,due_date);
 
 CREATE TABLE IF NOT EXISTS dela_news (
