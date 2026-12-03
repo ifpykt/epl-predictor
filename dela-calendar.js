@@ -6,9 +6,10 @@ const yandexHosts = new Set(["calendar.yandex.ru", "calendar.yandex.com"]);
 let cached;
 let pending;
 let lastAttempt = 0;
-let failed = false;
+let failure;
 
 export function upcomingMeetings(feed, from = new Date()) {
+  feed = feed.replace(/^\uFEFF/, "");
   if (!/^BEGIN:VCALENDAR\s*$/im.test(feed)) throw new Error("Invalid iCalendar feed");
 
   const to = new Date(from.getTime() + 7 * 24 * 60 * 60_000);
@@ -27,23 +28,46 @@ export function upcomingMeetings(feed, from = new Date()) {
     }));
 }
 
-async function downloadCalendar(value) {
-  const url = new URL(value);
-  if (url.protocol !== "https:" || !yandexHosts.has(url.hostname) || url.port || url.username || url.password) {
-    throw new Error("Invalid Yandex Calendar URL");
+class CalendarError extends Error {}
+
+async function fetchCalendar(url) {
+  const signal = AbortSignal.timeout(15000);
+  for (let hop = 0; hop < 4; hop += 1) {
+    if (url.protocol !== "https:" || !yandexHosts.has(url.hostname) || url.port || url.username || url.password) {
+      throw new CalendarError("К-АДРЕС");
+    }
+    const response = await fetch(url, { signal, redirect: "manual" });
+    if (response.ok && response.body) return response;
+    const location = response.headers.get("location");
+    await response.body?.cancel();
+    if (![301, 302, 303, 307, 308].includes(response.status) || !location) {
+      throw new CalendarError(`К-HTTP-${response.status}`);
+    }
+    url = new URL(location, url);
   }
+  throw new CalendarError("К-ПЕРЕНАПРАВЛЕНИЕ");
+}
 
-  const response = await fetch(url, { signal: AbortSignal.timeout(8000), redirect: "error" });
-  if (!response.ok || !response.body) throw new Error("Calendar download failed");
-
+async function downloadCalendar(value) {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new CalendarError("К-АДРЕС");
+  }
+  const response = await fetchCalendar(url);
   const chunks = [];
   let size = 0;
   for await (const chunk of response.body) {
     size += chunk.length;
-    if (size > maxFeedBytes) throw new Error("Calendar feed too large");
+    if (size > maxFeedBytes) throw new CalendarError("К-РАЗМЕР");
     chunks.push(chunk);
   }
-  return upcomingMeetings(Buffer.concat(chunks).toString("utf8"));
+  try {
+    return upcomingMeetings(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw new CalendarError("К-ФОРМАТ");
+  }
 }
 
 export async function getCalendar(refresh = false) {
@@ -54,9 +78,11 @@ export async function getCalendar(refresh = false) {
     lastAttempt = Date.now();
     pending = downloadCalendar(url).then((events) => {
       cached = events;
-      failed = false;
-    }).catch(() => {
-      failed = true;
+      failure = undefined;
+    }).catch((error) => {
+      failure = error instanceof CalendarError ? error.message
+        : error.name === "TimeoutError" ? "К-ТАЙМАУТ" : "К-СЕТЬ";
+      console.warn("Yandex Calendar sync:", failure);
     }).finally(() => {
       pending = undefined;
     });
@@ -65,7 +91,8 @@ export async function getCalendar(refresh = false) {
 
   const now = new Date().toISOString();
   return {
-    status: failed ? (cached ? "stale" : "unavailable") : "ready",
+    status: failure ? (cached ? "stale" : "unavailable") : "ready",
+    diagnostic: failure,
     events: (cached ?? []).filter((event) => event.end > now || event.start >= now),
   };
 }
