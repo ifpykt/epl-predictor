@@ -1,13 +1,8 @@
-error: Your local changes to the following files would be overwritten by checkout:
-	dela-calendar.js
-	public/dela/app.js
-Please commit your changes or stash them before you switch branches.
-Aborting
 import ical from "node-ical";
 
 const refreshInterval = 5 * 60_000;
 const maxFeedBytes = 2 * 1024 * 1024;
-const yandexHosts = new Set(["calendar.yandex.ru", "calendar.yandex.com"]);
+const yandexHosts = new Set(["calendar.yandex.ru", "calendar.yandex.com", "calendar.360.yandex.ru"]);
 let cached;
 let pending;
 let lastAttempt = 0;
