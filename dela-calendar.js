@@ -1,3 +1,8 @@
+error: Your local changes to the following files would be overwritten by checkout:
+	dela-calendar.js
+	public/dela/app.js
+Please commit your changes or stash them before you switch branches.
+Aborting
 import ical from "node-ical";
 
 const refreshInterval = 5 * 60_000;
