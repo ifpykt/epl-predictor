@@ -91,7 +91,9 @@ function cleanTask(body) {
   if (color !== null && (typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color))) {
     throw Object.assign(new Error("Проверьте цвет задачи"), { status: 400 });
   }
-  return { title, description, status, priority, dueDate, color };
+  const assignee = String(body.assignee ?? "").trim();
+  if (assignee.length > 120) throw Object.assign(new Error("Ответственный: максимум 120 символов"), { status: 400 });
+  return { title, description, status, priority, dueDate, color, assignee };
 }
 
 function points(prediction, fixture, settings = { exact_points: 3, difference_points: 2, outcome_points: 1 }) {
@@ -429,7 +431,7 @@ app.delete("/api/functions/:code", auth, async (req, res) => {
 
 app.get("/api/dela/state", auth, delaAccess, async (req, res) => {
   const [tasks, news, history] = await Promise.all([
-    query("SELECT * FROM dela_tasks ORDER BY CASE priority WHEN 'critical' THEN 1 WHEN 'high' THEN 2 ELSE 3 END,due_date NULLS LAST,created_at DESC"),
+    query("SELECT * FROM dela_tasks ORDER BY display_order NULLS LAST, CASE priority WHEN 'critical' THEN 1 WHEN 'high' THEN 2 ELSE 3 END,due_date NULLS LAST,created_at DESC,id DESC"),
     query("SELECT * FROM dela_news ORDER BY published_at DESC,created_at DESC LIMIT 100"),
     query("SELECT * FROM dela_history ORDER BY created_at DESC LIMIT 100"),
   ]);
@@ -441,12 +443,36 @@ app.get("/api/dela/calendar", auth, delaAccess, async (req, res) => {
   res.json(await getCalendar(req.query.refresh === "1"));
 });
 
+app.put("/api/dela/tasks/order", auth, delaAccess, async (req, res) => {
+  const { ids, done } = req.body ?? {};
+  if (typeof done !== "boolean" || !Array.isArray(ids) || !ids.length ||
+    ids.some((id) => typeof id !== "string" || !/^[1-9]\d{0,18}$/.test(id)) ||
+    new Set(ids).size !== ids.length) {
+    return res.status(400).json({ error: "Некорректный порядок напоминаний" });
+  }
+  const saved = await transaction(async (client) => {
+    await client.query("LOCK TABLE dela_tasks IN SHARE ROW EXCLUSIVE MODE");
+    const { rows } = await client.query("SELECT id FROM dela_tasks WHERE (status = 'done') = $1", [done]);
+    const currentIds = new Set(rows.map(({ id }) => String(id)));
+    if (ids.length !== currentIds.size || ids.some((id) => !currentIds.has(id))) return false;
+    await client.query(
+      `UPDATE dela_tasks AS task SET display_order = ordered.position
+       FROM unnest($1::bigint[]) WITH ORDINALITY AS ordered(id, position)
+       WHERE task.id = ordered.id`,
+      [ids],
+    );
+    return true;
+  });
+  if (!saved) return res.status(409).json({ error: "Список изменился. Повторите перемещение." });
+  res.json({ ok: true });
+});
+
 app.post("/api/dela/tasks", auth, delaAccess, async (req, res) => {
   const item = cleanTask(req.body);
   const { rows } = await query(
-    `INSERT INTO dela_tasks(title,description,status,priority,due_date,created_by,updated_by,color)
-     VALUES($1,$2,$3,$4,$5,$6,$6,$7) RETURNING *`,
-    [item.title, item.description, item.status, item.priority, item.dueDate, req.user.display_name, item.color],
+    `INSERT INTO dela_tasks(title,description,status,priority,due_date,created_by,updated_by,color,assignee)
+     VALUES($1,$2,$3,$4,$5,$6,$6,$7,$8) RETURNING *`,
+    [item.title, item.description, item.status, item.priority, item.dueDate, req.user.display_name, item.color, item.assignee],
   );
   await delaAudit(req.user.display_name, "Создана задача", "task", rows[0].id, { title: item.title });
   res.status(201).json(rows[0]);
@@ -459,8 +485,10 @@ app.patch("/api/dela/tasks/:id", auth, delaAccess, async (req, res) => {
   const item = cleanTask({ ...current.rows[0], ...req.body, dueDate: req.body.dueDate === undefined ? current.rows[0].due_date : req.body.dueDate });
   const { rows } = await query(
     `UPDATE dela_tasks SET title=$1,description=$2,status=$3,priority=$4,due_date=$5,
-     updated_by=$6,updated_at=NOW(),color=$8 WHERE id=$7 RETURNING *`,
-    [item.title, item.description, item.status, item.priority, item.dueDate, req.user.display_name, id, item.color],
+     updated_by=$6,updated_at=NOW(),color=$8,assignee=$9,
+     display_order=CASE WHEN (status='done') <> ($3='done') THEN NULL ELSE display_order END
+     WHERE id=$7 RETURNING *`,
+    [item.title, item.description, item.status, item.priority, item.dueDate, req.user.display_name, id, item.color, item.assignee],
   );
   await delaAudit(req.user.display_name, "Изменена задача", "task", id, { title: item.title, status: item.status });
   res.json(rows[0]);
@@ -804,7 +832,7 @@ async function handleTelegram(message) {
   const text = String(message.text || "").trim();
   const actor = telegramActor(message);
   if (text === "/start" || text === "/help") {
-    return telegram("sendMessage", { chat_id: chatId, text: "«Дела» подключены.\n\nОтправьте:\nЗадача: текст задачи\nНовость: заголовок | текст | ссылка\n\nКоманда /tasks покажет открытые задачи." });
+    return telegram("sendMessage", { chat_id: chatId, text: "«Дела» подключены.\n\nОтправьте:\nЗадача: текст задачи | ответственный (по желанию)\nНовость: заголовок | текст | ссылка\n\nКоманда /tasks покажет открытые задачи." });
   }
   if (text === "/tasks") {
     const { rows } = await query("SELECT id,title,status,priority,due_date FROM dela_tasks WHERE status<>'done' ORDER BY due_date NULLS LAST,created_at DESC LIMIT 15");
@@ -812,11 +840,14 @@ async function handleTelegram(message) {
     return telegram("sendMessage", { chat_id: chatId, text: lines.length ? lines.join("\n") : "Открытых задач нет." });
   }
   if (/^задача\s*:/i.test(text)) {
-    const title = text.replace(/^задача\s*:/i, "").trim();
-    if (!title) return telegram("sendMessage", { chat_id: chatId, text: "После «Задача:» укажите текст." });
+    const input = text.replace(/^задача\s*:/i, "").trim();
+    const [title, assignee = ""] = input.split(/\s+\|\s+(.+)/s, 2).map((part) => part.trim());
+    if (!title || title.length > 180 || assignee.length > 120) {
+      return telegram("sendMessage", { chat_id: chatId, text: "Укажите текст задачи до 180 символов и ответственного до 120 символов." });
+    }
     const draftId = crypto.randomUUID();
-    await query(`INSERT INTO dela_bot_drafts(id,telegram_user_id,chat_id,kind,payload,actor_name) VALUES($1,$2,$3,'task',$4,$5)`, [draftId, senderId, String(chatId), JSON.stringify({ title }), actor]);
-    return telegram("sendMessage", { chat_id: chatId, text: `Добавить задачу?\n\n${title}`, reply_markup: { inline_keyboard: [[{ text: "Добавить", callback_data: `confirm:${draftId}` }, { text: "Отмена", callback_data: `cancel:${draftId}` }]] } });
+    await query(`INSERT INTO dela_bot_drafts(id,telegram_user_id,chat_id,kind,payload,actor_name) VALUES($1,$2,$3,'task',$4,$5)`, [draftId, senderId, String(chatId), JSON.stringify({ title, assignee }), actor]);
+    return telegram("sendMessage", { chat_id: chatId, text: `Добавить задачу?\n\n${title}${assignee ? `\nОтветственный: ${assignee}` : ""}`, reply_markup: { inline_keyboard: [[{ text: "Добавить", callback_data: `confirm:${draftId}` }, { text: "Отмена", callback_data: `cancel:${draftId}` }]] } });
   }
   if (/^новость\s*:/i.test(text)) {
     const parts = text.replace(/^новость\s*:/i, "").split("|").map((x) => x.trim());
@@ -843,7 +874,7 @@ async function handleTelegramCallback(callback) {
   }
   let created;
   if (draft.kind === "task") {
-    created = await query(`INSERT INTO dela_tasks(title,created_by,updated_by) VALUES($1,$2,$2) RETURNING id,title`, [draft.payload.title, draft.actor_name]);
+    created = await query(`INSERT INTO dela_tasks(title,created_by,updated_by,assignee) VALUES($1,$2,$2,$3) RETURNING id,title`, [draft.payload.title, draft.actor_name, draft.payload.assignee ?? ""]);
     await delaAudit(draft.actor_name, "Создана задача через Telegram", "task", created.rows[0].id, { title: draft.payload.title });
   } else {
     created = await query(`INSERT INTO dela_news(title,body,link,author) VALUES($1,$2,$3,$4) RETURNING id,title`, [draft.payload.title, draft.payload.body || "", draft.payload.link || null, draft.actor_name]);

@@ -1,5 +1,6 @@
 :root {
   color-scheme: dark;
+  --display-scale: 1;
   --bg: #0c1421;
   --panel: #132031;
   --line: #334558;
@@ -21,8 +22,9 @@ button[hidden] { display: none; }
 #app {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
+  height: 100vh;
   height: 100dvh;
-  padding: clamp(18px, 2.2vw, 48px);
+  padding: clamp(18px, 2.2vw, 88px);
   gap: clamp(18px, 1.8vw, 40px);
 }
 .top, .panel-header, .task-heading {
@@ -31,18 +33,18 @@ button[hidden] { display: none; }
   justify-content: space-between;
   gap: 16px;
 }
-.top nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.top nav { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
 .top nav a, .denied a { color: var(--muted); padding: 8px; }
 .clock { display: flex; align-items: center; gap: clamp(12px, 2vw, 36px); }
 .clock time {
-  font-size: clamp(3rem, 5.6vw, 8rem);
+  font-size: calc(clamp(3rem, 9.5vmin, 15rem) * var(--display-scale));
   font-weight: 750;
   line-height: .95;
   letter-spacing: -.055em;
   font-variant-numeric: tabular-nums;
 }
 .clock div { display: grid; gap: 4px; }
-#clock-date { font-size: clamp(1.05rem, 1.55vw, 2.4rem); font-weight: 650; }
+#clock-date { font-size: calc(clamp(1.05rem, 2.75vmin, 4rem) * var(--display-scale)); font-weight: 650; }
 #clock-date::first-letter, .meeting-day h2::first-letter { text-transform: uppercase; }
 .clock small { color: var(--muted); }
 
@@ -64,7 +66,7 @@ button[hidden] { display: none; }
 .panel-header { padding: clamp(14px, 1.5vw, 32px); border-bottom: 1px solid var(--line); }
 .panel-header h1, .panel-header h2 {
   margin: 0;
-  font-size: clamp(1.45rem, 2.65vw, 4rem);
+  font-size: calc(clamp(1.45rem, 4.5vmin, 6.5rem) * var(--display-scale));
   line-height: 1.1;
   letter-spacing: -.025em;
 }
@@ -75,7 +77,7 @@ button[hidden] { display: none; }
 .meeting-day h2 {
   margin: 0 0 .45em;
   color: var(--muted);
-  font-size: clamp(1.16rem, 1.55vw, 2.4rem);
+  font-size: calc(clamp(1.16rem, 2.8vmin, 4rem) * var(--display-scale));
   line-height: 1.4;
 }
 .day-marker {
@@ -95,7 +97,7 @@ button[hidden] { display: none; }
   gap: clamp(10px, 1.3vw, 26px);
   align-items: baseline;
   padding: .45em 0;
-  font-size: clamp(1.15rem, 1.85vw, 3rem);
+  font-size: calc(clamp(1.15rem, 3.3vmin, 5rem) * var(--display-scale));
   line-height: 1.25;
 }
 .meeting time { color: var(--accent); font-weight: 720; font-variant-numeric: tabular-nums; }
@@ -108,7 +110,7 @@ button[hidden] { display: none; }
   border: 1px solid var(--line);
   border-inline-start: 5px solid var(--task-color);
   background: #19293b;
-  font-size: clamp(1.1rem, 1.55vw, 2.55rem);
+  font-size: calc(clamp(1.1rem, 2.7vmin, 4.5rem) * var(--display-scale));
   line-height: 1.28;
 }
 .task + .task { margin-top: .55em; }
@@ -119,8 +121,30 @@ button[hidden] { display: none; }
 .task p { white-space: pre-wrap; }
 .task footer { display: flex; flex-wrap: wrap; gap: .3em .7em; align-items: baseline; }
 .task .overdue { color: #ffb1b1; }
-.task-switch { border-top: 1px solid var(--line); padding: 8px 14px; }
-.empty { padding: .8em 0; margin: 0; font-size: clamp(1.05rem, 1.3vw, 1.8rem); color: var(--muted); }
+.task-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding: 8px 14px;
+}
+.task-actions { display: flex; flex-shrink: 0; align-items: center; gap: .06em; }
+.task-actions .icon { min-width: 24px; }
+.move-task:disabled { visibility: hidden; }
+.drag-handle { padding: .08em .2em; color: var(--muted); cursor: grab; }
+.dragging .drag-handle { cursor: grabbing; }
+.task.drop-before { box-shadow: 0 -3px 0 var(--accent); }
+.task.drop-after { box-shadow: 0 3px 0 var(--accent); }
+.task .assignee { color: var(--ink); }
+.task .assignee span, #order-status, .display-info { color: var(--muted); }
+.display-info { margin: 12px 18px; }
+@media (pointer: coarse) {
+  .drag-handle { display: none; }
+  .task-actions .icon { min-width: 31px; min-height: 31px; }
+}
+.empty { padding: .8em 0; margin: 0; font-size: calc(clamp(1.05rem, 2.3vmin, 3.2rem) * var(--display-scale)); color: var(--muted); }
 
 .primary, .secondary, .ghost, .icon, .delete {
   border-radius: 7px;
@@ -134,7 +158,7 @@ button[hidden] { display: none; }
 .ghost, .icon { color: var(--muted); }
 .icon { padding: .12em .3em; font-size: .78em; }
 button:hover:not(:disabled) { filter: brightness(1.18); }
-.panel-header button, .task-switch button { font-size: clamp(.85rem, 1vw, 1.4rem); }
+.panel-header button, .task-switch button { font-size: calc(clamp(.85rem, 1.8vmin, 2.4rem) * var(--display-scale)); }
 dialog {
   width: min(590px, calc(100% - 24px));
   max-height: 90dvh;
@@ -177,9 +201,21 @@ dialog input[type="color"] { width: 3.2em; height: 2em; padding: 3px; }
 .history time, .history span { color: var(--muted); }
 .denied { margin: auto; text-align: center; }
 
-@media (max-width: 760px) {
+@media (max-width: 760px) and (orientation: portrait), (max-width: 590px) {
   #app { height: auto; min-height: 100dvh; }
   .top { align-items: start; flex-direction: column; }
+  .top nav { justify-content: flex-start; }
   .workspace { grid-template-columns: 1fr; }
   .panel-body { overflow: visible; }
 }
+
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 591px) {
+  #app { gap: 12px; padding: 12px 18px; }
+  .panel-header { padding: 10px 14px; }
+}
+
+.panel-header { flex-wrap: wrap; }
+.panel-header h1, .panel-header h2 { overflow-wrap: anywhere; min-width: 0; }
+.clock { min-width: 0; }
+.clock div { min-width: 0; }
+.top nav { min-width: 0; }

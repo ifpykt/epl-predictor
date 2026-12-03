@@ -115,6 +115,8 @@ CREATE TABLE IF NOT EXISTS dela_tasks (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ALTER TABLE dela_tasks ADD COLUMN IF NOT EXISTS color TEXT CHECK (color ~ '^#[0-9A-Fa-f]{6}$');
+ALTER TABLE dela_tasks ADD COLUMN IF NOT EXISTS assignee TEXT NOT NULL DEFAULT '';
+ALTER TABLE dela_tasks ADD COLUMN IF NOT EXISTS display_order INTEGER;
 UPDATE dela_tasks SET status='in_progress' WHERE status='new';
 ALTER TABLE dela_tasks ALTER COLUMN status SET DEFAULT 'in_progress';
 ALTER TABLE dela_tasks DROP CONSTRAINT IF EXISTS dela_tasks_status_check;
