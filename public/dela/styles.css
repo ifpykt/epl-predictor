@@ -36,6 +36,12 @@ button[hidden] { display: none; }
 .top nav { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
 .top nav a, .denied a { color: var(--muted); padding: 8px; }
 .clock { display: flex; align-items: center; gap: clamp(12px, 2vw, 36px); }
+.clock-logo {
+  display: block;
+  flex: 0 0 auto;
+  width: clamp(36px, 8vmin, 145px);
+  height: auto;
+}
 .clock time {
   font-size: calc(clamp(3rem, 9.5vmin, 15rem) * var(--display-scale));
   font-weight: 750;
