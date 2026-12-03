@@ -52,7 +52,6 @@ button[hidden] { display: none; }
 .clock div { display: grid; gap: 4px; }
 #clock-date { font-size: calc(clamp(1.05rem, 2.75vmin, 4rem) * var(--display-scale)); font-weight: 650; }
 #clock-date::first-letter, .meeting-day h2::first-letter { text-transform: uppercase; }
-.clock small { color: var(--muted); }
 
 .workspace {
   min-height: 0;
@@ -242,7 +241,7 @@ dialog input[type="color"] { width: 3.2em; height: 2em; padding: 3px; }
 .compact-display .clock { gap: clamp(8px, 1.15vw, 32px); }
 .compact-display .clock-logo { width: clamp(30px, 5.8vmin, 120px); }
 .compact-display .top nav { gap: 4px; }
-.compact-display .top nav, .compact-display .clock small {
+.compact-display .top nav {
   font-size: clamp(.75rem, 1.3vmin, 1.8rem);
 }
 .compact-display .panel-header { padding: clamp(8px, .8vw, 28px); }
