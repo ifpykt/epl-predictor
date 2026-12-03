@@ -11,17 +11,19 @@ let showDone = false;
 let draggedId;
 let savingOrder = false;
 let loadVersion = 0;
-const displayScales = { "90": "Компактно", "100": "По размеру экрана", "115": "Крупно", "130": "Очень крупно" };
+const displayScales = { "60": "Очень компактно", "72": "Компактно", "100": "По размеру экрана", "115": "Крупно", "130": "Очень крупно" };
 let displayScale = "100";
 try {
   const savedScale = localStorage.getItem("dela-display-scale");
-  if (Object.hasOwn(displayScales, savedScale)) displayScale = savedScale;
+  const scale = savedScale === "90" ? "72" : savedScale;
+  if (Object.prototype.hasOwnProperty.call(displayScales, scale)) displayScale = scale;
 } catch {
   // A browser can disable local storage.
 }
 
 function applyDisplayScale() {
   document.documentElement.style.setProperty("--display-scale", Number(displayScale) / 100);
+  document.documentElement.classList.toggle("compact-display", Number(displayScale) <= 72);
 }
 applyDisplayScale();
 let currentDay;
