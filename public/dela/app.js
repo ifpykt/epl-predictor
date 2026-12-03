@@ -27,6 +27,7 @@ function applyDisplayScale() {
 }
 applyDisplayScale();
 let currentDay;
+let nextCalendarChange = Infinity;
 
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 async function api(url, options = {}) {
@@ -77,13 +78,15 @@ function updateClock() {
     const date = new Date(day);
     document.querySelector("#clock-date").textContent = `${weekday.format(date)}, ${dateLabel.format(date)}`;
     renderCalendar();
+  } else if (now.getTime() >= nextCalendarChange) {
+    renderCalendar();
   }
 }
 
 function render() {
   root.innerHTML = `<header class="top">
     <div class="clock"><img class="clock-logo" src="/dela/clock-logo.gif" width="210" height="207" alt=""><time id="clock"></time><div><span id="clock-date"></span><small>Московское время</small></div></div>
-    <nav><a href="/">Прогнозы</a><button class="ghost" id="history">История</button><button class="ghost" id="display-settings">Экран</button><button class="ghost" id="fullscreen" hidden>Во весь экран</button><button class="ghost" id="logout">Выйти</button></nav>
+    <nav><a href="/">Прогнозы</a><button class="ghost" id="display-settings">Экран</button><button class="ghost" id="fullscreen" hidden>Во весь экран</button><button class="ghost" id="logout">Выйти</button></nav>
   </header>
   <main class="workspace">
     <section class="panel agenda" aria-labelledby="calendar-title">
@@ -119,17 +122,34 @@ function renderCalendar() {
   const tomorrow = new Date(today);
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
   const nextDay = tomorrow.toISOString().slice(0, 10);
+  const dayStart = Date.parse(`${today}T00:00:00+03:00`);
+  const timestamp = now.getTime();
   const days = new Map();
+  let nextMeeting;
+  let nextMeetingStart = Infinity;
+  nextCalendarChange = Infinity;
   for (const event of calendar?.events ?? []) {
-    const day = event.allDayDate || dateKey.format(new Date(event.start));
+    const start = Date.parse(event.start);
+    const end = Math.max(start, Date.parse(event.end));
+    const day = event.allDayDate || dateKey.format(start);
+    const endedBeforeToday = event.allDayDate ? (event.allDayEndDate || day) <= today : end <= dayStart;
+    if (day < today && endedBeforeToday) continue;
     if (!days.has(day)) days.set(day, []);
-    days.get(day).push(event);
+    const passed = !event.allDayDate && end <= timestamp;
+    days.get(day).push({ event, passed });
+    if (event.allDayDate) continue;
+    if (start > timestamp && start < nextMeetingStart) {
+      nextMeeting = event;
+      nextMeetingStart = start;
+    }
+    if (end > timestamp) nextCalendarChange = Math.min(nextCalendarChange, end);
   }
+  nextCalendarChange = Math.min(nextCalendarChange, nextMeetingStart);
   const items = [...days].sort(([a], [b]) => a.localeCompare(b)).map(([day, meetings]) => {
     const date = new Date(day);
     const marker = day === today ? "Сегодня" : day === nextDay ? "Завтра" : "";
-    const rows = meetings.map((event) => `<article class="meeting">
-      <time datetime="${esc(event.start)}">${calendarTime(event)}</time><h3>${esc(event.title)}</h3>
+    const rows = meetings.map(({ event, passed }) => `<article class="meeting${event === nextMeeting ? " meeting-next" : passed ? " meeting-passed" : ""}">
+      <time datetime="${esc(event.start)}">${calendarTime(event)}</time><h3>${esc(event.title)}${event === nextMeeting ? ' <span class="meeting-next-label">Ближайшее</span>' : ""}</h3>
     </article>`).join("");
     return `<section class="meeting-day">
       <h2>${weekday.format(date)}, ${dateLabel.format(date)}${marker ? ` <span class="day-marker${day === today ? " today" : ""}">${marker}</span>` : ""}</h2>
@@ -210,10 +230,6 @@ function taskDialog(task = {}) {
       alert(error.message);
     }
   });
-}
-
-function historyDialog() {
-  dialog("История изменений", `<div class="history">${data.history.map((x) => `<article><time>${fmt(x.created_at)}</time><div><b>${esc(x.action)}</b><span>${esc(x.actor_name)}${x.details?.title ? ` · ${esc(x.details.title)}` : ""}</span></div></article>`).join("") || "История пока пуста"}</div>`);
 }
 
 function screenDialog() {
@@ -305,7 +321,6 @@ function bindTaskList() {
 
 function bind() {
   document.querySelector("#add-task").onclick = () => taskDialog();
-  document.querySelector("#history").onclick = historyDialog;
   document.querySelector("#logout").onclick = async () => { await api("/api/logout", { method: "POST" }); location.href = "/"; };
   document.querySelector("#task-filter").onclick = (event) => {
     showDone = !showDone;
