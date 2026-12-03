@@ -80,7 +80,7 @@ function updateClock() {
 
 function render() {
   root.innerHTML = `<header class="top">
-    <div class="clock"><time id="clock"></time><div><span id="clock-date"></span><small>Московское время</small></div></div>
+    <div class="clock"><img class="clock-logo" src="/dela/clock-logo.gif" width="210" height="207" alt=""><time id="clock"></time><div><span id="clock-date"></span><small>Московское время</small></div></div>
     <nav><a href="/">Прогнозы</a><button class="ghost" id="history">История</button><button class="ghost" id="display-settings">Экран</button><button class="ghost" id="fullscreen" hidden>Во весь экран</button><button class="ghost" id="logout">Выйти</button></nav>
   </header>
   <main class="workspace">
