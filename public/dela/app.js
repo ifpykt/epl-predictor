@@ -27,7 +27,7 @@ function taskCard(task) {
   const overdue = task.due_date && task.status !== "done" && new Date(task.due_date) < new Date();
   const color = /^#[0-9a-f]{6}$/i.test(task.color) ? ` style="--task-color:${task.color}"` : "";
   return `<article class="task priority-${task.priority}"${color}>
-    <div class="task-heading"><h3>${esc(task.title)}</h3><button class="icon edit-task" data-id="${task.id}" aria-label="Изменить задачу">•••</button></div>
+    <div class="task-heading"><h3>${esc(task.title)}</h3><button class="icon edit-task" data-id="${task.id}" aria-label="Изменить напоминание">•••</button></div>
     ${task.description ? `<p>${esc(task.description)}</p>` : ""}
     <footer><span>${labels[task.status]}</span>${task.priority !== "normal" ? `<span>${priorities[task.priority]}</span>` : ""}
     ${task.due_date ? `<time class="${overdue ? "overdue" : ""}">${overdue ? "Просрочено · " : "До "}${fmt(task.due_date, true)}</time>` : ""}</footer>
@@ -37,7 +37,7 @@ function taskCard(task) {
 function renderTasks() {
   const list = document.querySelector("#task-list");
   const tasks = data.tasks.filter((task) => (task.status === "done") === showDone);
-  list.innerHTML = tasks.map(taskCard).join("") || `<p class="empty">${showDone ? "Выполненных задач нет" : "Активных задач нет"}</p>`;
+  list.innerHTML = tasks.map(taskCard).join("") || `<p class="empty">${showDone ? "Выполненных напоминаний нет" : "Активных напоминаний нет"}</p>`;
 }
 
 function updateClock() {
@@ -61,11 +61,11 @@ function render() {
   </header>
   <main class="workspace">
     <section class="panel agenda" aria-labelledby="calendar-title">
-      <header class="panel-header"><h1 id="calendar-title">Рабочие встречи</h1><button class="secondary" id="calendar-refresh" type="button" hidden>Обновить</button></header>
+      <header class="panel-header"><h1 id="calendar-title">Совещания</h1><button class="secondary" id="calendar-refresh" type="button" hidden>Обновить</button></header>
       <div class="panel-body" id="calendar-events" aria-live="polite"></div>
     </section>
     <aside class="panel reminders" aria-labelledby="task-title">
-      <header class="panel-header"><h2 id="task-title">Задачи</h2><button class="primary" id="add-task" type="button">Добавить</button></header>
+      <header class="panel-header"><h2 id="task-title">Напоминания</h2><button class="primary" id="add-task" type="button">Добавить</button></header>
       <div class="panel-body" id="task-list"></div>
       <footer class="task-switch"><button class="ghost" id="task-filter" type="button">Показать выполненные</button></footer>
     </aside>
@@ -111,17 +111,17 @@ function renderCalendar() {
     </section>`;
   }).join("");
   let message = "";
-  if (calendarLoading && !calendar) message = "Загружаем встречи…";
+  if (calendarLoading && !calendar) message = "Загружаем совещания…";
   else if (calendarError || calendar?.status === "unavailable") message = "Яндекс Календарь временно недоступен";
-  else if (calendar?.status === "stale") message = "Обновление не удалось. Показаны последние полученные встречи.";
+  else if (calendar?.status === "stale") message = "Обновление не удалось. Показаны последние полученные совещания.";
   else if (calendar?.status === "unconfigured") message = "Яндекс Календарь пока не подключён";
-  else if (!items) message = "На ближайшие 7 дней встреч нет";
+  else if (!items) message = "На ближайшие 7 дней совещаний нет";
   if (message && calendar?.diagnostic) message += ` · ${calendar.diagnostic}`;
   events.innerHTML = (message ? `<div class="empty">${esc(message)}</div>` : "") + items;
 }
 
 function calendarTime(event) {
-  if (event.allDayDate) return "Весь день";
+  if (event.allDayDate) return "В течение дня";
   const start = new Date(event.start);
   const end = new Date(event.end);
   if (end <= start) return wallTime.format(start);
@@ -153,7 +153,7 @@ function dialog(title, content, submitText = "Сохранить") {
 
 function taskDialog(task = {}) {
   const color = task.color || "#69e1bd";
-  const box = dialog(task.id ? "Изменить задачу" : "Новая задача", `<label>Название<input name="title" value="${esc(task.title)}" required maxlength="180"></label><label>Описание<textarea name="description" rows="4">${esc(task.description)}</textarea></label><div class="form-grid"><label>Статус<select name="status">${Object.entries(labels).map(([v,l]) => `<option value="${v}" ${task.status === v ? "selected" : ""}>${l}</option>`).join("")}</select></label><label>Приоритет<select name="priority">${Object.entries(priorities).map(([v,l]) => `<option value="${v}" ${task.priority === v ? "selected" : ""}>${l}</option>`).join("")}</select></label></div><label>Срок<input name="dueDate" type="datetime-local" value="${task.due_date ? new Date(new Date(task.due_date).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0,16) : ""}"></label><div class="color-options"><label>Цвет метки<input name="color" type="color" value="${esc(color)}"></label><label><input name="defaultColor" type="checkbox" ${task.color ? "" : "checked"}>По приоритету</label></div>${task.id ? `<button type="button" class="delete" id="delete-task">Удалить задачу</button>` : ""}`);
+  const box = dialog(task.id ? "Изменить напоминание" : "Новое напоминание", `<label>Название<input name="title" value="${esc(task.title)}" required maxlength="180"></label><label>Описание<textarea name="description" rows="4">${esc(task.description)}</textarea></label><div class="form-grid"><label>Статус<select name="status">${Object.entries(labels).map(([v,l]) => `<option value="${v}" ${task.status === v ? "selected" : ""}>${l}</option>`).join("")}</select></label><label>Приоритет<select name="priority">${Object.entries(priorities).map(([v,l]) => `<option value="${v}" ${task.priority === v ? "selected" : ""}>${l}</option>`).join("")}</select></label></div><label>Срок<input name="dueDate" type="datetime-local" value="${task.due_date ? new Date(new Date(task.due_date).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0,16) : ""}"></label><div class="color-options"><label>Цвет метки<input name="color" type="color" value="${esc(color)}"></label><label><input name="defaultColor" type="checkbox" ${task.color ? "" : "checked"}>По приоритету</label></div>${task.id ? `<button type="button" class="delete" id="delete-task">Удалить напоминание</button>` : ""}`);
   const form = box.querySelector("form");
   form.elements.color.oninput = () => { form.elements.defaultColor.checked = false; };
   form.addEventListener("submit", async (event) => {
@@ -174,7 +174,7 @@ function taskDialog(task = {}) {
     }
   });
   box.querySelector("#delete-task")?.addEventListener("click", async () => {
-    if (!confirm("Удалить задачу?")) return;
+    if (!confirm("Удалить напоминание?")) return;
     try {
       await api(`/api/dela/tasks/${task.id}`, { method: "DELETE" });
       box.close();
