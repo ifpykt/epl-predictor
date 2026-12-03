@@ -85,8 +85,8 @@ function updateClock() {
 
 function render() {
   root.innerHTML = `<header class="top">
-    <div class="clock"><img class="clock-logo" src="/dela/clock-logo.gif" width="210" height="207" alt=""><time id="clock"></time><div><span id="clock-date"></span><small>Московское время</small></div></div>
-    <nav><a href="/">Прогнозы</a><button class="ghost" id="display-settings">Экран</button><button class="ghost" id="fullscreen" hidden>Во весь экран</button><button class="ghost" id="logout">Выйти</button></nav>
+    <div class="clock"><img class="clock-logo" src="/dela/clock-logo.gif" width="210" height="207" alt=""><time id="clock"></time><div><span id="clock-date"></span></div></div>
+    <nav><a href="/">Прогнозы</a><button class="ghost" id="display-settings">Экран</button><button class="ghost" id="logout">Выйти</button></nav>
   </header>
   <main class="workspace">
     <section class="panel agenda" aria-labelledby="calendar-title">
@@ -330,18 +330,7 @@ function bind() {
   };
   bindTaskList();
   document.querySelector("#display-settings").onclick = screenDialog;
-  const fullscreen = document.querySelector("#fullscreen");
-  fullscreen.hidden = !document.fullscreenEnabled;
-  fullscreen.onclick = async () => {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await document.documentElement.requestFullscreen();
-  };
 }
-
-document.addEventListener("fullscreenchange", () => {
-  const button = document.querySelector("#fullscreen");
-  if (button) button.textContent = document.fullscreenElement ? "Свернуть экран" : "Во весь экран";
-});
 
 async function load() {
   try {
