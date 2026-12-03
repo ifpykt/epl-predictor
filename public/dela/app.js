@@ -39,20 +39,18 @@ function fmt(value, dateOnly = false) {
   return new Date(value).toLocaleString("ru-RU", dateOnly ? { day: "2-digit", month: "short", year: "numeric" } : { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
-function taskCard(task, index, tasks) {
+function taskCard(task) {
   const overdue = task.due_date && task.status !== "done" && new Date(task.due_date) < new Date();
   const color = /^#[0-9a-f]{6}$/i.test(task.color) ? ` style="--task-color:${task.color}"` : "";
   return `<article class="task priority-${task.priority}" data-task-id="${esc(task.id)}"${color}>
     <div class="task-heading"><h3>${esc(task.title)}</h3><div class="task-actions">
       <span class="drag-handle" draggable="true" title="Перетащить напоминание" aria-hidden="true">⠿</span>
-      <button class="icon move-task" data-step="-1" aria-label="Поднять напоминание" ${index === 0 ? "disabled" : ""}>↑</button>
-      <button class="icon move-task" data-step="1" aria-label="Опустить напоминание" ${index === tasks.length - 1 ? "disabled" : ""}>↓</button>
       <button class="icon edit-task" data-id="${esc(task.id)}" aria-label="Изменить напоминание">•••</button>
     </div></div>
     ${task.description ? `<p>${esc(task.description)}</p>` : ""}
     ${task.assignee ? `<p class="assignee"><span>Ответственный:</span> ${esc(task.assignee)}</p>` : ""}
     <footer><span>${labels[task.status]}</span>${task.priority !== "normal" ? `<span>${priorities[task.priority]}</span>` : ""}
-    ${task.due_date ? `<time class="${overdue ? "overdue" : ""}">${overdue ? "Просрочено · " : "До "}${fmt(task.due_date, true)}</time>` : "<span>Без срока</span>"}</footer>
+    ${task.due_date ? `<time class="${overdue ? "overdue" : ""}">${overdue ? "Просрочено · " : "До "}${fmt(task.due_date, true)}</time>` : ""}</footer>
   </article>`;
 }
 
@@ -229,7 +227,7 @@ function screenDialog() {
   });
 }
 
-async function moveTask(id, targetIndex, focusStep) {
+async function moveTask(id, targetIndex) {
   if (savingOrder) return;
   const ids = visibleTasks().map((task) => String(task.id));
   const index = ids.indexOf(id);
@@ -247,11 +245,6 @@ async function moveTask(id, targetIndex, focusStep) {
     const byId = new Map(visibleTasks().map((task) => [String(task.id), task]));
     data.tasks = [...ids.map((key) => byId.get(key)), ...data.tasks.filter((task) => !byId.has(String(task.id)))];
     renderTasks();
-    if (focusStep) {
-      const card = document.querySelector(`[data-task-id="${id}"]`);
-      const sameDirection = card?.querySelector(`[data-step="${focusStep}"]:enabled`);
-      (sameDirection || card?.querySelector(".move-task:enabled"))?.focus({ preventScroll: true });
-    }
     status.textContent = "Порядок сохранён";
   } catch (error) {
     status.textContent = error.message;
@@ -265,15 +258,8 @@ async function moveTask(id, targetIndex, focusStep) {
 function bindTaskList() {
   const list = document.querySelector("#task-list");
   list.onclick = (event) => {
-    const button = event.target.closest("button");
-    const id = button?.closest("[data-task-id]")?.dataset.taskId;
-    if (!id) return;
-    if (button.classList.contains("edit-task")) {
-      taskDialog(data.tasks.find((task) => String(task.id) === id));
-    } else if (button.classList.contains("move-task")) {
-      const index = visibleTasks().findIndex((task) => String(task.id) === id);
-      moveTask(id, index + Number(button.dataset.step), button.dataset.step);
-    }
+    const button = event.target.closest(".edit-task");
+    if (button) taskDialog(data.tasks.find((task) => String(task.id) === button.dataset.id));
   };
   const clearMarker = () => list.querySelector(".drop-before, .drop-after")?.classList.remove("drop-before", "drop-after");
   const endDrag = () => {

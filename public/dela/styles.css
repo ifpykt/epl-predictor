@@ -132,7 +132,6 @@ button[hidden] { display: none; }
 }
 .task-actions { display: flex; flex-shrink: 0; align-items: center; gap: .06em; }
 .task-actions .icon { min-width: 24px; }
-.move-task:disabled { visibility: hidden; }
 .drag-handle { padding: .08em .2em; color: var(--muted); cursor: grab; }
 .dragging .drag-handle { cursor: grabbing; }
 .task.drop-before { box-shadow: 0 -3px 0 var(--accent); }
