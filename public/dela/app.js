@@ -75,7 +75,8 @@ function renderCalendar() {
   else if (calendar?.status === "stale") message = "Обновление не удалось. Показаны последние полученные встречи.";
   else if (calendar?.status === "unconfigured") message = "Яндекс Календарь пока не подключён";
   else if (!items) message = "На ближайшие 7 дней встреч нет";
-  events.innerHTML = (message ? `<div class="empty">${message}</div>` : "") + items;
+  if (message && calendar?.diagnostic) message += ` · ${calendar.diagnostic}`;
+  events.innerHTML = (message ? `<div class="empty">${esc(message)}</div>` : "") + items;
 }
 
 function calendarTime(event) {
