@@ -87,7 +87,11 @@ function cleanTask(body) {
   const dueDate = body.dueDate ? new Date(body.dueDate) : null;
   if (!title || title.length > 180) throw Object.assign(new Error("Укажите название задачи"), { status: 400 });
   if (dueDate && Number.isNaN(dueDate.getTime())) throw Object.assign(new Error("Проверьте срок"), { status: 400 });
-  return { title, description, status, priority, dueDate };
+  const color = body.color === "" || body.color == null ? null : body.color;
+  if (color !== null && (typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color))) {
+    throw Object.assign(new Error("Проверьте цвет задачи"), { status: 400 });
+  }
+  return { title, description, status, priority, dueDate, color };
 }
 
 function points(prediction, fixture, settings = { exact_points: 3, difference_points: 2, outcome_points: 1 }) {
@@ -440,9 +444,9 @@ app.get("/api/dela/calendar", auth, delaAccess, async (req, res) => {
 app.post("/api/dela/tasks", auth, delaAccess, async (req, res) => {
   const item = cleanTask(req.body);
   const { rows } = await query(
-    `INSERT INTO dela_tasks(title,description,status,priority,due_date,created_by,updated_by)
-     VALUES($1,$2,$3,$4,$5,$6,$6) RETURNING *`,
-    [item.title, item.description, item.status, item.priority, item.dueDate, req.user.display_name],
+    `INSERT INTO dela_tasks(title,description,status,priority,due_date,created_by,updated_by,color)
+     VALUES($1,$2,$3,$4,$5,$6,$6,$7) RETURNING *`,
+    [item.title, item.description, item.status, item.priority, item.dueDate, req.user.display_name, item.color],
   );
   await delaAudit(req.user.display_name, "Создана задача", "task", rows[0].id, { title: item.title });
   res.status(201).json(rows[0]);
@@ -455,8 +459,8 @@ app.patch("/api/dela/tasks/:id", auth, delaAccess, async (req, res) => {
   const item = cleanTask({ ...current.rows[0], ...req.body, dueDate: req.body.dueDate === undefined ? current.rows[0].due_date : req.body.dueDate });
   const { rows } = await query(
     `UPDATE dela_tasks SET title=$1,description=$2,status=$3,priority=$4,due_date=$5,
-     updated_by=$6,updated_at=NOW() WHERE id=$7 RETURNING *`,
-    [item.title, item.description, item.status, item.priority, item.dueDate, req.user.display_name, id],
+     updated_by=$6,updated_at=NOW(),color=$8 WHERE id=$7 RETURNING *`,
+    [item.title, item.description, item.status, item.priority, item.dueDate, req.user.display_name, id, item.color],
   );
   await delaAudit(req.user.display_name, "Изменена задача", "task", id, { title: item.title, status: item.status });
   res.json(rows[0]);
