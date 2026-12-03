@@ -7,25 +7,35 @@ let cached;
 let pending;
 let lastAttempt = 0;
 let failure;
+const moscowDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit" });
+
+function startOfMoscowDay(date) {
+  return new Date(`${moscowDay.format(date)}T00:00:00+03:00`);
+}
 
 export function upcomingMeetings(feed, from = new Date()) {
   feed = feed.replace(/^\uFEFF/, "");
   if (!/^BEGIN:VCALENDAR\s*$/im.test(feed)) throw new Error("Invalid iCalendar feed");
 
+  const dayStart = startOfMoscowDay(from);
   const to = new Date(from.getTime() + 7 * 24 * 60 * 60_000);
   return Object.values(ical.sync.parseICS(feed))
     .filter((event) => event.type === "VEVENT" && event.start && event.status !== "CANCELLED")
-    .flatMap((event) => ical.expandRecurringEvent(event, { from, to, expandOngoing: true }))
+    .flatMap((event) => ical.expandRecurringEvent(event, { from: dayStart, to, expandOngoing: true }))
     .filter((instance) => instance.event?.status !== "CANCELLED")
     .sort((a, b) => a.start - b.start)
-    .map((instance) => ({
-      title: String(instance.summary?.val ?? instance.summary ?? "").trim() || "Встреча",
-      start: instance.start.toISOString(),
-      end: instance.end.toISOString(),
-      allDayDate: instance.isFullDay
-        ? new Intl.DateTimeFormat("en-CA", { timeZone: instance.start.tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(instance.start)
-        : null,
-    }));
+    .map((instance) => {
+      const allDay = instance.isFullDay
+        ? new Intl.DateTimeFormat("en-CA", { timeZone: instance.start.tz, year: "numeric", month: "2-digit", day: "2-digit" })
+        : null;
+      return {
+        title: String(instance.summary?.val ?? instance.summary ?? "").trim() || "Встреча",
+        start: instance.start.toISOString(),
+        end: instance.end.toISOString(),
+        allDayDate: allDay?.format(instance.start) ?? null,
+        allDayEndDate: allDay?.format(instance.end) ?? null,
+      };
+    });
 }
 
 class CalendarError extends Error {}
@@ -89,10 +99,10 @@ export async function getCalendar(refresh = false) {
   }
   await pending;
 
-  const now = new Date().toISOString();
+  const dayStart = startOfMoscowDay(new Date()).toISOString();
   return {
     status: failure ? (cached ? "stale" : "unavailable") : "ready",
     diagnostic: failure,
-    events: (cached ?? []).filter((event) => event.end > now || event.start >= now),
+    events: (cached ?? []).filter((event) => event.end > dayStart || event.start >= dayStart),
   };
 }

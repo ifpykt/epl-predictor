@@ -107,6 +107,20 @@ button[hidden] { display: none; }
   line-height: 1.25;
 }
 .meeting time { color: var(--accent); font-weight: 720; font-variant-numeric: tabular-nums; }
+.meeting-passed, .meeting-passed time { color: var(--muted); }
+.meeting-next {
+  padding-inline: .5em;
+  border-inline-start: 3px solid var(--accent);
+  background: #19333a;
+  border-radius: 6px;
+}
+.meeting-next-label {
+  display: inline-block;
+  margin-inline-start: .4em;
+  color: var(--accent);
+  font-size: .68em;
+  font-weight: 650;
+}
 .meeting h3, .task h3 { margin: 0; font-size: 1em; overflow-wrap: anywhere; }
 #task-list { padding: clamp(12px, 1.2vw, 25px); }
 .task {
@@ -200,10 +214,6 @@ dialog textarea { resize: vertical; }
 .color-options label { display: flex; align-items: center; gap: 8px; }
 dialog input[type="color"] { width: 3.2em; height: 2em; padding: 3px; }
 .delete { margin: 0 10px 8px; color: #ffb1b1; }
-.history { max-height: 60vh; overflow: auto; padding: 12px 18px; }
-.history article { display: flex; gap: 12px; padding: 8px 0; }
-.history article div { display: grid; }
-.history time, .history span { color: var(--muted); }
 .denied { margin: auto; text-align: center; }
 
 @media (max-width: 760px) and (orientation: portrait), (max-width: 590px) {
