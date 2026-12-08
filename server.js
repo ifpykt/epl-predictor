@@ -430,12 +430,62 @@ app.delete("/api/functions/:code", auth, async (req, res) => {
 });
 
 app.get("/api/dela/state", auth, delaAccess, async (req, res) => {
-  const [tasks, news, history] = await Promise.all([
+  const [tasks, news, history, documents] = await Promise.all([
     query("SELECT * FROM dela_tasks ORDER BY display_order NULLS LAST, CASE priority WHEN 'critical' THEN 1 WHEN 'high' THEN 2 ELSE 3 END,due_date NULLS LAST,created_at DESC,id DESC"),
     query("SELECT * FROM dela_news ORDER BY published_at DESC,created_at DESC LIMIT 100"),
     query("SELECT * FROM dela_history ORDER BY created_at DESC LIMIT 100"),
+    query(`SELECT id, title, author, handed_on::text, due_on::text
+           FROM dela_signing_documents WHERE signed_at IS NULL
+           ORDER BY due_on, handed_on, id`),
   ]);
-  res.json({ user: req.user, tasks: tasks.rows, news: news.rows, history: history.rows });
+  res.json({ user: req.user, tasks: tasks.rows, news: news.rows, history: history.rows, documents: documents.rows });
+});
+
+function signingDocumentFields(body) {
+  const title = typeof body?.title === "string" ? body.title.trim() : "";
+  const author = typeof body?.author === "string" ? body.author.trim() : "";
+  const { handedOn, dueOn } = body ?? {};
+  function validDate(value) {
+    if (typeof value !== "string" || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(value);
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }
+  if (!title || title.length > 200 || !author || author.length > 120 || !validDate(handedOn) || !validDate(dueOn)) {
+    throw Object.assign(new Error("Укажите наименование, автора и обе даты"), { status: 400 });
+  }
+  if (dueOn < handedOn) {
+    throw Object.assign(new Error("Срок подписания не может быть раньше даты передачи"), { status: 400 });
+  }
+  return [title, author, handedOn, dueOn];
+}
+
+app.post("/api/dela/documents", auth, delaAccess, async (req, res) => {
+  await query(
+    "INSERT INTO dela_signing_documents(title, author, handed_on, due_on) VALUES($1,$2,$3,$4)",
+    signingDocumentFields(req.body),
+  );
+  res.status(201).json({ ok: true });
+});
+
+app.put("/api/dela/documents/:id", auth, delaAccess, async (req, res) => {
+  if (!/^[1-9]\d{0,14}$/.test(req.params.id)) return res.status(404).json({ error: "Документ не найден" });
+  const result = await query(
+    `UPDATE dela_signing_documents SET title=$1, author=$2, handed_on=$3, due_on=$4
+     WHERE id=$5 AND signed_at IS NULL`,
+    [...signingDocumentFields(req.body), req.params.id],
+  );
+  if (!result.rowCount) return res.status(404).json({ error: "Документ не найден или уже подписан" });
+  res.json({ ok: true });
+});
+
+app.post("/api/dela/documents/:id/sign", auth, delaAccess, async (req, res) => {
+  if (!/^[1-9]\d{0,14}$/.test(req.params.id)) return res.status(404).json({ error: "Документ не найден" });
+  const result = await query(
+    "UPDATE dela_signing_documents SET signed_at=COALESCE(signed_at,NOW()) WHERE id=$1",
+    [req.params.id],
+  );
+  if (!result.rowCount) return res.status(404).json({ error: "Документ не найден" });
+  res.json({ ok: true });
 });
 
 app.get("/api/dela/calendar", auth, delaAccess, async (req, res) => {

@@ -8,6 +8,7 @@ const weekday = new Intl.DateTimeFormat("ru-RU", { timeZone: "UTC", weekday: "lo
 const dateLabel = new Intl.DateTimeFormat("ru-RU", { timeZone: "UTC", day: "numeric", month: "long" });
 const wallTime = new Intl.DateTimeFormat("ru-RU", { timeZone: zone, hour: "2-digit", minute: "2-digit" });
 let showDone = false;
+let showAllMeetings = false;
 let draggedId;
 let savingOrder = false;
 let loadVersion = 0;
@@ -78,6 +79,7 @@ function updateClock() {
     const date = new Date(day);
     document.querySelector("#clock-date").textContent = `${weekday.format(date)}, ${dateLabel.format(date)}`;
     renderCalendar();
+    renderDocuments();
   } else if (now.getTime() >= nextCalendarChange) {
     renderCalendar();
   }
@@ -89,10 +91,16 @@ function render() {
     <nav><a href="/">Прогнозы</a><button class="ghost" id="display-settings">Экран</button><button class="ghost" id="logout">Выйти</button></nav>
   </header>
   <main class="workspace">
+    <div class="workspace-left">
     <section class="panel agenda" aria-labelledby="calendar-title">
-      <header class="panel-header"><h1 id="calendar-title">Совещания</h1><button class="secondary" id="calendar-refresh" type="button" hidden>Обновить</button></header>
+      <header class="panel-header"><h1 id="calendar-title">Совещания</h1><div class="panel-actions"><button class="ghost" id="calendar-toggle" type="button" hidden>Всё расписание</button><button class="secondary" id="calendar-refresh" type="button" hidden>Обновить</button></div></header>
       <div class="panel-body" id="calendar-events" aria-live="polite" tabindex="0" aria-label="Расписание совещаний"></div>
     </section>
+    <section class="panel signing" aria-labelledby="signing-title">
+      <header class="panel-header"><h2 id="signing-title">Документы на подписание</h2><button class="primary" id="add-document" type="button">Добавить</button></header>
+      <div class="panel-body" id="signing-list" tabindex="0" aria-label="Документы на подписание"></div>
+    </section>
+    </div>
     <aside class="panel reminders" aria-labelledby="task-title">
       <header class="panel-header"><h2 id="task-title">Напоминания</h2><button class="primary" id="add-task" type="button">Добавить</button></header>
       <div class="panel-body" id="task-list" tabindex="0" aria-label="Список напоминаний"></div>
@@ -124,7 +132,7 @@ function renderCalendar() {
   const nextDay = tomorrow.toISOString().slice(0, 10);
   const dayStart = Date.parse(`${today}T00:00:00+03:00`);
   const timestamp = now.getTime();
-  const days = new Map();
+  const meetingRows = [];
   let nextMeeting;
   let nextMeetingStart = Infinity;
   nextCalendarChange = Infinity;
@@ -134,9 +142,8 @@ function renderCalendar() {
     const day = event.allDayDate || dateKey.format(start);
     const endedBeforeToday = event.allDayDate ? (event.allDayEndDate || day) <= today : end <= dayStart;
     if (day < today && endedBeforeToday) continue;
-    if (!days.has(day)) days.set(day, []);
     const passed = !event.allDayDate && end <= timestamp;
-    days.get(day).push({ event, passed });
+    meetingRows.push({ event, day, passed });
     if (event.allDayDate) continue;
     if (start > timestamp && start < nextMeetingStart) {
       nextMeeting = event;
@@ -145,6 +152,20 @@ function renderCalendar() {
     if (end > timestamp) nextCalendarChange = Math.min(nextCalendarChange, end);
   }
   nextCalendarChange = Math.min(nextCalendarChange, nextMeetingStart);
+  const upcoming = meetingRows.filter(({ passed }) => !passed);
+  const recent = meetingRows.filter(({ passed }) => passed);
+  const remaining = Math.max(0, 4 - upcoming.length);
+  const preview = new Set(upcoming.slice(0, 4));
+  if (remaining) recent.slice(-remaining).forEach((row) => preview.add(row));
+  const toggle = document.querySelector("#calendar-toggle");
+  toggle.hidden = meetingRows.length <= 4 && !showAllMeetings;
+  toggle.textContent = showAllMeetings ? "Ближайшие" : "Всё расписание";
+  const days = new Map();
+  for (const row of meetingRows) {
+    if (!showAllMeetings && !preview.has(row)) continue;
+    if (!days.has(row.day)) days.set(row.day, []);
+    days.get(row.day).push(row);
+  }
   const items = [...days].sort(([a], [b]) => a.localeCompare(b)).map(([day, meetings]) => {
     const date = new Date(day);
     const marker = day === today ? "Сегодня" : day === nextDay ? "Завтра" : "";
@@ -195,6 +216,60 @@ function dialog(title, content, submitText = "Сохранить") {
   const box = document.createElement("dialog");
   box.innerHTML = `<form method="dialog"><header><h2>${title}</h2><button value="cancel" formnovalidate class="icon" aria-label="Закрыть">×</button></header>${content}<footer><button value="cancel" formnovalidate class="secondary">Отмена</button><button value="default" class="primary submit">${submitText}</button></footer></form>`;
   document.body.append(box); box.showModal(); box.addEventListener("close", () => box.remove()); return box;
+}
+
+function renderDocuments() {
+  const list = document.querySelector("#signing-list");
+  if (!list) return;
+  const today = dateKey.format(new Date());
+  list.innerHTML = (data.documents ?? []).map((document) => {
+    const due = document.due_on;
+    return `<article class="signing-row${due < today ? " signing-overdue" : ""}">
+      <div class="signing-summary"><h3>${esc(document.title)}</h3><span>${esc(document.author)}</span></div>
+      <div class="signing-dates"><span>Передан <time datetime="${esc(document.handed_on)}">${dateLabel.format(new Date(document.handed_on))}</time></span>
+      <strong>${due < today ? "Просрочено · до" : "Подписать до"} <time datetime="${esc(due)}">${dateLabel.format(new Date(due))}</time></strong></div>
+      <button class="icon edit-document" data-id="${esc(document.id)}" aria-label="Изменить документ">•••</button>
+    </article>`;
+  }).join("") || '<p class="empty">Документов на подписание нет</p>';
+}
+
+function signingDialog(document = {}) {
+  const box = dialog(document.id ? "Изменить документ" : "Документ на подписание", `
+    <label>Наименование документа<input name="title" value="${esc(document.title)}" maxlength="200" required></label>
+    <label>Автор<input name="author" value="${esc(document.author)}" maxlength="120" required></label>
+    <div class="form-grid">
+      <label>Дата передачи<input name="handedOn" type="date" value="${esc(document.handed_on || dateKey.format(new Date()))}" required></label>
+      <label>Крайний срок подписания<input name="dueOn" type="date" value="${esc(document.due_on)}" required></label>
+    </div>
+    ${document.id ? '<button id="mark-signed" type="button" class="secondary mark-signed">Отметить подписанным</button>' : ""}`);
+  const form = box.querySelector("form");
+  const sign = box.querySelector("#mark-signed");
+  const submit = form.querySelector(".submit");
+  const url = document.id ? `/api/dela/documents/${document.id}` : "/api/dela/documents";
+
+  async function save(url, options) {
+    submit.disabled = true;
+    if (sign) sign.disabled = true;
+    try {
+      await api(url, options);
+      box.close();
+      await load();
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      submit.disabled = false;
+      if (sign) sign.disabled = false;
+    }
+  }
+
+  form.addEventListener("submit", (event) => {
+    if (event.submitter?.value === "cancel") return;
+    event.preventDefault();
+    save(url, { method: document.id ? "PUT" : "POST", body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+  });
+  if (sign) sign.onclick = () => {
+    if (confirm("Убрать подписанный документ из списка?")) save(`${url}/sign`, { method: "POST" });
+  };
 }
 
 function taskDialog(task = {}) {
@@ -320,6 +395,16 @@ function bindTaskList() {
 }
 
 function bind() {
+  document.querySelector("#calendar-toggle").onclick = () => {
+    showAllMeetings = !showAllMeetings;
+    document.querySelector("#calendar-events").scrollTop = 0;
+    renderCalendar();
+  };
+  document.querySelector("#add-document").onclick = () => signingDialog();
+  document.querySelector("#signing-list").onclick = (event) => {
+    const button = event.target.closest(".edit-document");
+    if (button) signingDialog(data.documents.find((document) => String(document.id) === button.dataset.id));
+  };
   document.querySelector("#add-task").onclick = () => taskDialog();
   document.querySelector("#logout").onclick = async () => { await api("/api/logout", { method: "POST" }); location.href = "/"; };
   document.querySelector("#task-filter").onclick = (event) => {
@@ -340,9 +425,13 @@ async function load() {
     if (version !== loadVersion || draggedId || savingOrder) return;
     const list = document.querySelector("#task-list");
     const changed = !data || JSON.stringify(data.tasks) !== JSON.stringify(next.tasks);
+    const documentsChanged = !data || JSON.stringify(data.documents) !== JSON.stringify(next.documents);
     data = next;
     if (!list) render();
-    else if (changed) renderTasks();
+    else {
+      if (changed) renderTasks();
+      if (documentsChanged) renderDocuments();
+    }
   } catch (error) {
     if (!data) root.innerHTML = `<main class="denied"><h1>Дела</h1><p>${esc(error.message)}</p><a href="/">Вернуться на сайт прогнозов</a></main>`;
   }

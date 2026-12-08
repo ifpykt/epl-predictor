@@ -260,3 +260,54 @@ dialog input[type="color"] { width: 3.2em; height: 2em; padding: 3px; }
   .compact-display .workspace { grid-template-columns: minmax(0, 1.6fr) minmax(270px, 1fr); }
   .compact-display .meeting { grid-template-columns: minmax(10ch, 25%) minmax(0, 1fr); }
 }
+
+.workspace-left {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: inherit;
+}
+.workspace-left .panel-header {
+  padding: clamp(8px, .75vw, 26px) clamp(10px, 1.15vw, 36px);
+  gap: 8px;
+}
+.workspace-left .panel-header h1, .workspace-left .panel-header h2 {
+  font-size: calc(clamp(1.25rem, 3.2vmin, 5rem) * var(--display-scale));
+}
+.panel-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.agenda .meeting-day { padding-block: clamp(4px, .45vw, 15px); }
+.agenda .meeting-day h2 {
+  margin-bottom: .2em;
+  font-size: calc(clamp(1rem, 2.2vmin, 3.3rem) * var(--display-scale));
+}
+.agenda .meeting {
+  padding-block: .25em;
+  font-size: calc(clamp(1.04rem, 2.7vmin, 4rem) * var(--display-scale));
+}
+#signing-list { padding-inline: clamp(10px, 1.15vw, 36px); }
+.signing-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: start;
+  gap: .65em;
+  padding-block: .48em;
+  font-size: calc(clamp(1.04rem, 2.7vmin, 4rem) * var(--display-scale));
+}
+.signing-row + .signing-row { border-top: 1px solid var(--line); }
+.signing-summary, .signing-dates { min-width: 0; overflow-wrap: anywhere; }
+.signing-summary h3 { margin: 0; font-size: 1em; }
+.signing-summary span, .signing-dates { color: var(--muted); font-size: .79em; }
+.signing-dates { display: grid; gap: .18em; }
+.signing-dates strong { color: var(--accent); }
+.signing-overdue .signing-dates strong { color: #ffb1b1; }
+.mark-signed { margin: 0 18px 12px; }
+
+@media (max-width: 760px) and (orientation: portrait), (max-width: 590px) {
+  .workspace-left { grid-template-rows: auto auto; }
+}
+@media (max-width: 470px) {
+  .signing-row { grid-template-columns: minmax(0, 1fr) auto; gap: .3em .65em; }
+  .signing-dates { grid-column: 1; grid-row: 2; }
+  .edit-document { grid-column: 2; grid-row: 1; }
+}
