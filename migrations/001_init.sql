@@ -155,3 +155,13 @@ CREATE TABLE IF NOT EXISTS dela_bot_drafts (
   expires_at TIMESTAMPTZ NOT NULL DEFAULT NOW() + INTERVAL '1 day',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS dela_signing_documents (
+  id BIGSERIAL PRIMARY KEY,
+  title TEXT NOT NULL,
+  author TEXT NOT NULL,
+  handed_on DATE NOT NULL,
+  due_on DATE NOT NULL,
+  signed_at TIMESTAMPTZ,
+  CHECK (due_on >= handed_on)
+);
